@@ -448,6 +448,17 @@ nomad_host_networks:
 - Install Docker subsystem on nodes?
 - Default value: **false**
 
+#### `nomad_docker_live_restore`
+
+- Merge `"live-restore": true` into `/etc/docker/daemon.json` and reload
+  the docker daemon with a SIGHUP. Containers keep running across docker
+  daemon restarts, crashes and patch upgrades. The merge preserves
+  existing daemon.json content (for example the nvidia runtime written by
+  `nvidia-ctk runtime configure`). The nomad agent is not restarted.
+  See the
+  [live restore documentation](https://docs.docker.com/engine/daemon/live-restore/).
+- Default value: **false**
+
 ### `nomad_template_config`
 - Allow you configure client's [template config](https://developer.hashicorp.com/nomad/docs/configuration/client#template-parameters).
 - Default: {}

@@ -277,6 +277,12 @@ nomad_vault_task_token_ttl: ""
 nomad_docker_enable: "{{ lookup('env', 'NOMAD_DOCKER_ENABLE') | default('false', true) }}"
 nomad_docker_dmsetup: true
 
+## Keep containers running across docker daemon restarts, crashes and
+## patch upgrades: merge "live-restore": true into /etc/docker/daemon.json
+## and SIGHUP the daemon. No container downtime, no nomad agent restart.
+## https://docs.docker.com/engine/daemon/live-restore/
+nomad_docker_live_restore: false
+
 ### TlS
 nomad_tls_enable: false
 nomad_tls_copy_keys: false

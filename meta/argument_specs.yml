@@ -103,6 +103,9 @@ argument_specs:
       nomad_docker_enable:
         type: bool
         description: Enable the Docker driver.
+      nomad_docker_live_restore:
+        type: bool
+        description: Merge live-restore=true into /etc/docker/daemon.json and reload the docker daemon. Containers survive daemon restarts.
       nomad_podman_enable:
         type: bool
         description: Enable the Podman driver plugin.

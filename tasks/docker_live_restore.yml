@@ -1,0 +1,32 @@
+---
+# File: docker_live_restore.yml - keep containers running across docker
+# daemon restarts, crashes and patch upgrades (live-restore).
+# https://docs.docker.com/engine/daemon/live-restore/
+# The daemon.json merge preserves existing content (the nvidia runtime
+# block written by nvidia-ctk runtime configure) and the daemon picks the
+# option up via SIGHUP (systemctl reload docker): no container downtime,
+# no nomad agent restart.
+
+- name: Docker live-restore | read existing daemon.json
+  ansible.builtin.slurp:
+    src: /etc/docker/daemon.json
+  register: nomad_docker_daemon_json
+  failed_when: false
+  changed_when: false
+
+- name: Docker live-restore | merge live-restore into daemon config
+  ansible.builtin.set_fact:
+    nomad_docker_daemon_config: >-
+      {{ ((nomad_docker_daemon_json.content | default('') | b64decode | from_json)
+          if ((nomad_docker_daemon_json.content | default('') | length) > 0)
+          else {}) | combine({'live-restore': true}) | to_nice_json }}
+
+- name: Docker live-restore | write daemon.json
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: "{{ nomad_docker_daemon_config }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload docker

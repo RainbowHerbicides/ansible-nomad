@@ -19,3 +19,8 @@
   ansible.builtin.service:
     name: docker
     state: restarted
+
+- name: Reload docker
+  ansible.builtin.systemd:
+    name: docker
+    state: reloaded

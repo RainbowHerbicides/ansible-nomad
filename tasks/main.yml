@@ -34,6 +34,11 @@
     file: docker.yml
   when: nomad_docker_enable | bool
 
+- name: Docker daemon live-restore
+  ansible.builtin.include_tasks:
+    file: docker_live_restore.yml
+  when: nomad_docker_live_restore | bool
+
 - name: Install OS packages
   ansible.builtin.include_tasks:
     file: install.yml
