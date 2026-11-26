@@ -147,6 +147,13 @@
         client_cert: "{{ nomad_consul_cert_file if (nomad_consul_ssl | bool and nomad_consul_cert_file | length > 0) else omit }}"
         client_key: "{{ nomad_consul_key_file if (nomad_consul_ssl | bool and nomad_consul_key_file | length > 0) else omit }}"
       loop: "{{ _nomad_consul_auth_method_read.results }}"
+      register: _nomad_consul_auth_method_updated
+      # Consul fetches the JWKS URL to validate the update; right after the
+      # handler flush the nomad target may still be restarting (leader
+      # election), so retry like the create task does.
+      until: _nomad_consul_auth_method_updated.status | default(0) == 200
+      retries: 6
+      delay: 5
       when:
         - item.status == 200
         - item.json.Config.JWKSURL | default('') != _nomad_consul_auth_method_config.JWKSURL
