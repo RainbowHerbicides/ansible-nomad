@@ -307,6 +307,12 @@ nomad_artifact: {}
 ### CNI
 nomad_cni_enable: false
 nomad_cni_dir: /opt/cni/bin
+## CNI plugins search path rendered as client.cni_path when
+## nomad_cni_enable is true. The default mirrors the install directory;
+## rendering it stops the agent fingerprint warning about the missing
+## /usr/libexec/cni entry of the agent default search path (Rocky Linux
+## never creates it when the role installs CNI into nomad_cni_dir).
+nomad_cni_path: "{{ nomad_cni_dir }}"
 nomad_cni_version: "{{ lookup('env', 'NOMAD_CNI_VERSION') | default('0.9.1', true) }}"
 nomad_cni_pkg: cni-plugins-linux-{{ nomad_architecture }}-v{{ nomad_cni_version }}.tgz
 nomad_cni_url: https://github.com/containernetworking/plugins/releases/download/v{{ nomad_cni_version }}

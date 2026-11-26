@@ -22,7 +22,7 @@ client {
     network_interface = "{{ nomad_network_interface }}"
     {% endif -%}
     network_speed = {{ nomad_network_speed }}
-    cpu_total_compute = {{ nomad_cpu_total_compute }}
+    cpu_total_compute = {{ nomad_cpu_total_compute }}{{ "\n    cni_path = \"" ~ nomad_cni_path ~ "\"" if nomad_cni_enable | bool }}
 
     gc_interval = "{{ nomad_gc_interval }}"
     gc_max_allocs = "{{ nomad_gc_max_allocs }}"

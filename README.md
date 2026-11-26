@@ -433,6 +433,16 @@ nomad_host_networks:
 - Installs the cni plugins
 - Default value: **false**
 
+#### `nomad_cni_path`
+
+- CNI plugins search path rendered as `client.cni_path` on clients when
+  `nomad_cni_enable` is enabled. The default is `nomad_cni_dir`. Rendering
+  it stops the agent fingerprint warning about the missing
+  `/usr/libexec/cni` entry of the Nomad default search path
+  (`/opt/cni/bin:/usr/libexec/cni`), which Rocky Linux never creates when
+  the role installs CNI into `nomad_cni_dir`.
+- Default value: **`{{ nomad_cni_dir }}`**
+
 ### `nomad_docker_enable`
 
 - Install Docker subsystem on nodes?

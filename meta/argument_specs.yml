@@ -109,6 +109,9 @@ argument_specs:
       nomad_cni_enable:
         type: bool
         description: Install CNI network plugins.
+      nomad_cni_path:
+        type: str
+        description: CNI plugins search path rendered as client.cni_path when nomad_cni_enable is true.
       nomad_consul_cni_enable:
         type: bool
         description: Install the Consul CNI plugin.
