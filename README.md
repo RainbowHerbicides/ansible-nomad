@@ -637,6 +637,17 @@ Requires Consul with ACLs enabled and Nomad 1.8.0 or newer.
   are supported if their tokens carry the expected service identity and role.
 - Default value: **"nomad-workloads"** / **"nomad-workloads"**
 
+#### `nomad_consul_template_use_client_token`
+
+- Render `client.template.use_client_consul_token = true` on clients: task
+  templates fall back to the Nomad client agent's Consul token
+  (`nomad_consul_token`) instead of the task's Consul identity token. Use it
+  when the identity chain cannot complete yet, for example while the JWKS
+  endpoint is tied to one agent. The client token policy must allow the
+  service catalog and KV reads the templates need. Independent of
+  `nomad_consul_workload_identity`.
+- Default value: **false**
+
 #### `nomad_consul_jwks_url` / `nomad_consul_jwks_ca_file`
 
 - Nomad JWKS endpoint the Consul servers contact to validate identities, and

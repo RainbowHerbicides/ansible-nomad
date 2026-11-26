@@ -79,6 +79,15 @@ argument_specs:
       nomad_consul_jwks_url:
         type: str
         description: Nomad JWKS endpoint used by the Consul auth method to validate workload identities.
+      nomad_consul_template_use_client_token:
+        type: bool
+        description: Fall back to the client agent's Consul token for task templates (client.template.use_client_consul_token) instead of the task's Consul identity token.
+      nomad_template_config:
+        type: dict
+        description: client.template block parameters rendered on client nodes.
+      nomad_plugins:
+        type: dict
+        description: Nomad plugin stanzas rendered on client nodes.
       nomad_consul_manage_token:
         type: str
         description: Consul token with acl:write used for provisioning. Falls back to the co-located Consul agent master token when empty.

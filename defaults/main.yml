@@ -197,6 +197,15 @@ nomad_consul_task_identity_ttl: "1h"
 nomad_consul_service_auth_method: "nomad-workloads"
 nomad_consul_task_auth_method: "nomad-workloads"
 
+## Client-only fallback for Consul workload identity: render
+## client.template.use_client_consul_token, so task templates use the
+## client agent's Consul token (nomad_consul_token) instead of the task
+## identity token. Use it when the identity chain cannot complete, for
+## example while the JWKS endpoint is tied to one agent. The agent token
+## policy must allow the template reads (service catalog, KV).
+## https://developer.hashicorp.com/nomad/docs/configuration/client#use_client_consul_token
+nomad_consul_template_use_client_token: false
+
 ## Consul-side provisioning of the objects `nomad setup consul` creates
 ## (JWT auth method, binding rules, policy, role). Requires a Consul token
 ## with acl:write. Runs once per play against the Consul API address/TLS

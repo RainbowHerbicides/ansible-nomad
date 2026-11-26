@@ -92,9 +92,9 @@ client {
     {% endfor %}
     {% endmacro %}
 
-    {% if nomad_template_config|length >0 %}
+    {% if nomad_template_config|length >0 or nomad_consul_template_use_client_token | bool %}
     template {
-    {{ template_config(nomad_template_config) | replace('\'', '\"') }}
+    {{ template_config(nomad_template_config | combine({'use_client_consul_token': true}) if nomad_consul_template_use_client_token | bool else nomad_template_config) | replace('\'', '\"') }}
     }
     {% endif %}
 
