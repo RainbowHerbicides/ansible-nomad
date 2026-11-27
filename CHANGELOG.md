@@ -17,6 +17,25 @@
   `consul.task_auth_method` (clients); `nomad_consul_manage_workload_identity`
   provisions the matching Consul auth method, binding rules, policy and role
   (same objects as `nomad setup consul`), idempotently via the Consul HTTP API.
+- Add Consul workload identity template fallback
+  `nomad_consul_template_use_client_token`: renders
+  `client.template.use_client_consul_token` inside the client template
+  stanza (merged with `nomad_template_config` into a single stanza); the
+  flag defaults to false and renders byte-identical; declare
+  `nomad_template_config` and `nomad_plugins` in argument_specs
+  (pre-existing gap).
+- Render `client.cni_path` from `nomad_cni_path` when CNI is enabled
+  (default `nomad_cni_dir`): the Nomad default search path
+  /opt/cni/bin:/usr/libexec/cni triggers a fingerprint warning on Rocky
+  because /usr/libexec/cni never exists when CNI installs into
+  `nomad_cni_dir`; adopt the FYUL consul_identity retry patch
+  (register/until/retries on the Consul auth-method update task so the
+  update survives the JWKS fetch right after the handler flush).
+- Add docker live-restore support `nomad_docker_live_restore`: merge
+  "live-restore": true into /etc/docker/daemon.json (preserving existing
+  content such as the nvidia runtime from nvidia-ctk) and SIGHUP the
+  daemon via a Reload docker handler - no container downtime, no Nomad
+  agent restart.
 - Add host_volume for nomad client (thanks @ducminhle)
 - Update CONTRIBUTORS
 - Update documentation
