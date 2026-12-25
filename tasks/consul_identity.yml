@@ -199,16 +199,52 @@
           BindName: "{{ nomad_consul_task_binding_name }}"
 
     - name: Consul Workload Identity | find existing binding rules
+      # Match ALL identity fields (AuthMethod, BindType, BindName,
+      # Selector) against the desired facts. Comparing against the
+      # desired facts — not hand-written literals — keeps both sides
+      # in the same rendering and removes the YAML-escaping
+      # sensitivity. Description drift is deliberately NOT matched
+      # here: the update tasks reconcile it in place.
       ansible.builtin.set_fact:
         _nomad_consul_service_rule: "{{ _nomad_consul_binding_rules_read.json
-          | selectattr('AuthMethod', '==', nomad_consul_service_auth_method)
-          | selectattr('BindType', '==', 'service')
+          | selectattr('AuthMethod', '==', _nomad_consul_service_rule_desired.AuthMethod)
+          | selectattr('BindType', '==', _nomad_consul_service_rule_desired.BindType)
+          | selectattr('BindName', '==', _nomad_consul_service_rule_desired.BindName)
+          | selectattr('Selector', '==', _nomad_consul_service_rule_desired.Selector)
           | list | first | default(none) }}"
         _nomad_consul_task_rule: "{{ _nomad_consul_binding_rules_read.json
-          | selectattr('AuthMethod', '==', nomad_consul_task_auth_method)
-          | selectattr('BindType', '==', 'role')
-          | selectattr('Selector', '==', '\"nomad_service\" not in value')
+          | selectattr('AuthMethod', '==', _nomad_consul_task_rule_desired.AuthMethod)
+          | selectattr('BindType', '==', _nomad_consul_task_rule_desired.BindType)
+          | selectattr('BindName', '==', _nomad_consul_task_rule_desired.BindName)
+          | selectattr('Selector', '==', _nomad_consul_task_rule_desired.Selector)
           | list | first | default(none) }}"
+
+    - name: Consul Workload Identity | refuse duplicate binding rules (loud guard)
+      # A create would put a SECOND rule on the same auth method and
+      # bind type; Consul applies the first matching rule at login,
+      # so a duplicate makes bindings unpredictable. If a same-class
+      # rule exists but does not match our identity, stop the run and
+      # ask for a human decision instead of creating it silently.
+      ansible.builtin.assert:
+        that:
+          - >-
+            _nomad_consul_service_rule is not none
+            or (_nomad_consul_binding_rules_read.json
+                | selectattr('AuthMethod', '==', _nomad_consul_service_rule_desired.AuthMethod)
+                | selectattr('BindType', '==', _nomad_consul_service_rule_desired.BindType)
+                | list | length) == 0
+          - >-
+            _nomad_consul_task_rule is not none
+            or (_nomad_consul_binding_rules_read.json
+                | selectattr('AuthMethod', '==', _nomad_consul_task_rule_desired.AuthMethod)
+                | selectattr('BindType', '==', _nomad_consul_task_rule_desired.BindType)
+                | list | length) == 0
+        fail_msg: >-
+          Refusing to create a binding rule: this auth method already has
+          a rule with the same bind type whose BindName or Selector does
+          not match the role's desired values. A duplicate would make
+          Consul bind logins unpredictably. Reconcile the existing rule
+          by hand (update or delete it), then run the role again.
 
     - name: Consul Workload Identity | create service binding rule
       ansible.builtin.uri:

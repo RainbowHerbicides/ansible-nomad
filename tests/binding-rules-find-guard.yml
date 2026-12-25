@@ -1,0 +1,168 @@
+---
+# Unit test for the binding-rule find and duplicate-guard logic in
+# tasks/consul_identity.yml. Local mode; no Consul, no network.
+# The filter chains mirror the role's expressions verbatim, and the
+# lock-check at the end fails if the role file changes without this
+# test being updated.
+# Run from the repo root:
+#   ansible-playbook tests/binding-rules-find-guard.yml
+- name: Binding-rule find and guard logic tests
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    _nomad_consul_service_rule_desired:
+      AuthMethod: nomad-workloads
+      Description: Binding rule for Nomad services authenticated using a workload identity
+      Selector: '"nomad_service" in value'
+      BindType: service
+      BindName: '${value.nomad_service}'
+    _nomad_consul_task_rule_desired:
+      AuthMethod: nomad-workloads
+      Description: Binding rule for Nomad tasks authenticated using a workload identity
+      Selector: '"nomad_service" not in value'
+      BindType: role
+      BindName: 'nomad-${value.nomad_namespace}-tasks'
+    # Fixtures copied from the live FYUL cluster (2026-12-25 audit).
+    _live_service_rule:
+      ID: b60a446c-1154-d708-1142-7ea46237f376
+      AuthMethod: nomad-workloads
+      Description: Binding rule for Nomad services authenticated using a workload identity
+      Selector: '"nomad_service" in value'
+      BindType: service
+      BindName: '${value.nomad_service}'
+    _live_task_rule:
+      ID: 553b9e34-420e-81f4-b6f8-bc1ddca06593
+      AuthMethod: nomad-workloads
+      Description: Binding rule for Nomad tasks authenticated using a workload identity
+      Selector: '"nomad_service" not in value'
+      BindType: role
+      BindName: 'nomad-${value.nomad_namespace}-tasks'
+    _foreign_task_rule:
+      ID: foreign-1
+      AuthMethod: nomad-workloads
+      Description: someone else's rule
+      Selector: '"other" in value'
+      BindType: role
+      BindName: nomad-custom-tasks
+  tasks:
+    # ---- scenario 1: empty rule list -> finds nothing, guard allows create
+    - name: s1 | empty binding-rules list
+      ansible.builtin.set_fact:
+        _read: {"json": []}
+
+    - name: s1 | find (role expression)
+      ansible.builtin.set_fact:
+        _nomad_consul_service_rule: "{{ _read.json
+          | selectattr('AuthMethod', '==', _nomad_consul_service_rule_desired.AuthMethod)
+          | selectattr('BindType', '==', _nomad_consul_service_rule_desired.BindType)
+          | selectattr('BindName', '==', _nomad_consul_service_rule_desired.BindName)
+          | selectattr('Selector', '==', _nomad_consul_service_rule_desired.Selector)
+          | list | first | default(none) }}"
+        _nomad_consul_task_rule: "{{ _read.json
+          | selectattr('AuthMethod', '==', _nomad_consul_task_rule_desired.AuthMethod)
+          | selectattr('BindType', '==', _nomad_consul_task_rule_desired.BindType)
+          | selectattr('BindName', '==', _nomad_consul_task_rule_desired.BindName)
+          | selectattr('Selector', '==', _nomad_consul_task_rule_desired.Selector)
+          | list | first | default(none) }}"
+
+    - name: s1 | both finds empty and guard passes (create allowed)
+      ansible.builtin.assert:
+        that:
+          - _nomad_consul_service_rule is none
+          - _nomad_consul_task_rule is none
+          - _nomad_consul_service_rule is not none
+            or (_read.json
+                | selectattr('AuthMethod', '==', _nomad_consul_service_rule_desired.AuthMethod)
+                | selectattr('BindType', '==', _nomad_consul_service_rule_desired.BindType)
+                | list | length) == 0
+          - _nomad_consul_task_rule is not none
+            or (_read.json
+                | selectattr('AuthMethod', '==', _nomad_consul_task_rule_desired.AuthMethod)
+                | selectattr('BindType', '==', _nomad_consul_task_rule_desired.BindType)
+                | list | length) == 0
+
+    # ---- scenario 2: live FYUL rules present -> both found, guard passes
+    - name: s2 | live binding-rules list
+      ansible.builtin.set_fact:
+        _read: {"json": ["{{ _live_task_rule }}", "{{ _live_service_rule }}"]}
+
+    - name: s2 | find (role expression)
+      ansible.builtin.set_fact:
+        _nomad_consul_service_rule: "{{ _read.json
+          | selectattr('AuthMethod', '==', _nomad_consul_service_rule_desired.AuthMethod)
+          | selectattr('BindType', '==', _nomad_consul_service_rule_desired.BindType)
+          | selectattr('BindName', '==', _nomad_consul_service_rule_desired.BindName)
+          | selectattr('Selector', '==', _nomad_consul_service_rule_desired.Selector)
+          | list | first | default(none) }}"
+        _nomad_consul_task_rule: "{{ _read.json
+          | selectattr('AuthMethod', '==', _nomad_consul_task_rule_desired.AuthMethod)
+          | selectattr('BindType', '==', _nomad_consul_task_rule_desired.BindType)
+          | selectattr('BindName', '==', _nomad_consul_task_rule_desired.BindName)
+          | selectattr('Selector', '==', _nomad_consul_task_rule_desired.Selector)
+          | list | first | default(none) }}"
+
+    - name: s2 | both live rules found, guard passes (update path)
+      ansible.builtin.assert:
+        that:
+          - _nomad_consul_service_rule is not none
+          - _nomad_consul_task_rule is not none
+          - _nomad_consul_task_rule.ID == '553b9e34-420e-81f4-b6f8-bc1ddca06593'
+          - _nomad_consul_service_rule.ID == 'b60a446c-1154-d708-1142-7ea46237f376'
+
+    # ---- scenario 3: foreign task rule (same auth method + bind type,
+    # different BindName/Selector) -> find misses, guard blocks create
+    - name: s3 | foreign-rule-only list
+      ansible.builtin.set_fact:
+        _read: {"json": ["{{ _foreign_task_rule }}"]}
+
+    - name: s3 | find (role expression)
+      ansible.builtin.set_fact:
+        _nomad_consul_service_rule: "{{ _read.json
+          | selectattr('AuthMethod', '==', _nomad_consul_service_rule_desired.AuthMethod)
+          | selectattr('BindType', '==', _nomad_consul_service_rule_desired.BindType)
+          | selectattr('BindName', '==', _nomad_consul_service_rule_desired.BindName)
+          | selectattr('Selector', '==', _nomad_consul_service_rule_desired.Selector)
+          | list | first | default(none) }}"
+        _nomad_consul_task_rule: "{{ _read.json
+          | selectattr('AuthMethod', '==', _nomad_consul_task_rule_desired.AuthMethod)
+          | selectattr('BindType', '==', _nomad_consul_task_rule_desired.BindType)
+          | selectattr('BindName', '==', _nomad_consul_task_rule_desired.BindName)
+          | selectattr('Selector', '==', _nomad_consul_task_rule_desired.Selector)
+          | list | first | default(none) }}"
+
+    - name: s3 | foreign rule is not adopted and the guard would block the create
+      ansible.builtin.assert:
+        that:
+          - _nomad_consul_task_rule is none
+          - not (_nomad_consul_task_rule is not none
+                 or (_read.json
+                     | selectattr('AuthMethod', '==', _nomad_consul_task_rule_desired.AuthMethod)
+                     | selectattr('BindType', '==', _nomad_consul_task_rule_desired.BindType)
+                     | list | length) == 0)
+
+    # ---- lock-check: the role file still carries the hardened expressions
+    - name: lock | read the role task file
+      ansible.builtin.set_fact:
+        _role_src: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../tasks/consul_identity.yml') }}"
+
+    - name: lock | role expressions match this test
+      ansible.builtin.assert:
+        that:
+          - _frag1 in _role_src
+          - _frag2 in _role_src
+          - _frag3 in _role_src
+          - _frag4 in _role_src
+          - _frag5 in _role_src
+          - _frag6 in _role_src
+        fail_msg: >-
+          tasks/consul_identity.yml no longer matches this test: the
+          hardened find or guard expressions changed. Update this
+          test in the same change.
+      vars:
+        _frag1: "selectattr('BindName', '==', _nomad_consul_service_rule_desired.BindName)"
+        _frag2: "selectattr('Selector', '==', _nomad_consul_service_rule_desired.Selector)"
+        _frag3: "selectattr('BindName', '==', _nomad_consul_task_rule_desired.BindName)"
+        _frag4: "selectattr('Selector', '==', _nomad_consul_task_rule_desired.Selector)"
+        _frag5: "refuse duplicate binding rules"
+        _frag6: "Reconcile the existing rule"

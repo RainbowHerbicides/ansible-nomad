@@ -1,5 +1,24 @@
 ## NEXT
 
+- Harden the Consul binding-rule find: match all identity fields
+  (AuthMethod, BindType, BindName, Selector) against the desired
+  facts instead of hand-written literals. The old find matched
+  AuthMethod+BindType only (service rule) or plus a literal
+  Selector (task rule), so a same-class rule with a different
+  BindName was silently adopted or a legitimate rule was missed
+  and duplicated — and the literal Selector compare was
+  YAML-escaping sensitive. Description drift stays out of the
+  match: the update tasks reconcile it in place.
+- Add a loud create guard: when a rule exists for the same auth
+  method and bind type but does not match the role's identity, the
+  run fails with a reconcile-by-hand message instead of creating a
+  duplicate binding rule (Consul applies the first matching rule
+  at login, so duplicates make bindings unpredictable).
+- Add tests/binding-rules-find-guard.yml: local-mode unit test of
+  the find and guard expressions with three scenarios (empty list,
+  the live production rule shapes, a foreign same-class rule) plus
+  a lock-check tying the test to the role's expressions.
+
 ## 1.9.7
 
 - Add NVIDIA GPU device plugin support: `nomad_nvidia_enable` installs
