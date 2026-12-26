@@ -1,5 +1,18 @@
 ## NEXT
 
+## v0.0.10
+
+- Add `nomad_scheduler_memory_oversubscription_enabled` (default
+  false): renders `server { default_scheduler_config {
+  memory_oversubscription_enabled = true } }` in server.hcl when
+  true. The block only primes a FRESH cluster bootstrap; on a
+  bootstrapped cluster the raft-persisted scheduler config
+  (operator API) is authoritative — the stanza is reprovision
+  parity so a rebuild does not silently lose the setting. Render
+  test tests/server-hcl-render.yml covers true/false/absent.
+
+## v0.0.9
+
 - Harden the Consul binding-rule find: match all identity fields
   (AuthMethod, BindType, BindName, Selector) against the desired
   facts instead of hand-written literals. The old find matched
