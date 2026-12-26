@@ -1,0 +1,50 @@
+---
+# Local render test for server.hcl.j2 — verifies the
+# default_scheduler_config block renders when
+# nomad_scheduler_memory_oversubscription_enabled=true and is
+# absent when false or undefined.
+- name: Render test
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    _nomad_node_server: true
+    nomad_bootstrap_expect: 10
+    nomad_rejoin_after_leave: true
+    nomad_use_consul: true
+    nomad_enabled_schedulers: ["memory-scheduler", "core-scheduler"]
+    nomad_num_schedulers: 1
+    nomad_node_gc_threshold: 1h
+    nomad_eval_gc_threshold: 1h
+    nomad_job_gc_threshold: 1h
+    nomad_deployment_gc_threshold: 1h
+    nomad_encrypt: ""
+    nomad_raft_multiplier: 1
+    nomad_raft_protocol: 2
+  tasks:
+    - name: render with true
+      ansible.builtin.copy:
+        dest: /tmp/server-render-true.hcl
+        content: "{{ lookup('template', playbook_dir ~ '/../templates/server.hcl.j2') }}"
+      vars:
+        nomad_scheduler_memory_oversubscription_enabled: true
+
+    - name: render with false
+      ansible.builtin.copy:
+        dest: /tmp/server-render-false.hcl
+        content: "{{ lookup('template', playbook_dir ~ '/../templates/server.hcl.j2') }}"
+      vars:
+        nomad_scheduler_memory_oversubscription_enabled: false
+
+    - name: render with var absent
+      ansible.builtin.copy:
+        dest: /tmp/server-render-absent.hcl
+        content: "{{ lookup('template', playbook_dir ~ '/../templates/server.hcl.j2') }}"
+
+    - name: assert
+      ansible.builtin.assert:
+        that:
+          - "'default_scheduler_config' in lookup('file', '/tmp/server-render-true.hcl')"
+          - "'memory_oversubscription_enabled = true' in lookup('file', '/tmp/server-render-true.hcl')"
+          - "'default_scheduler_config' not in lookup('file', '/tmp/server-render-false.hcl')"
+          - "'default_scheduler_config' not in lookup('file', '/tmp/server-render-absent.hcl')"

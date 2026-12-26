@@ -45,4 +45,13 @@ authoritative_region = "{{ nomad_authoritative_region }}"
 
     raft_multiplier = {{ nomad_raft_multiplier }}
     raft_protocol = {{ nomad_raft_protocol }}
+{% if _nomad_node_server | bool and nomad_scheduler_memory_oversubscription_enabled | default(false) | bool %}
+    # Initial scheduler config for a FRESH bootstrap only; on a
+    # bootstrapped cluster the raft-persisted scheduler config
+    # (operator API) is authoritative. This keeps a reprovision
+    # from silently losing the setting.
+    default_scheduler_config {
+        memory_oversubscription_enabled = true
+    }
+{% endif %}
 }

@@ -105,6 +105,11 @@ nomad_eval_gc_threshold: 1h
 nomad_deployment_gc_threshold: 1h
 nomad_encrypt_enable: "{{ lookup('env', 'NOMAD_ENCRYPT_ENABLE') | default('false', true) }}"
 nomad_raft_protocol: 2
+
+# Initial scheduler config for a fresh bootstrap (renders the
+# default_scheduler_config block in server.hcl; on a bootstrapped
+# cluster the raft-persisted scheduler config is authoritative).
+nomad_scheduler_memory_oversubscription_enabled: false
 nomad_raft_multiplier: 1
 
 #### Client settings
